@@ -447,6 +447,13 @@ function withSidebar(content) {
       <main class="main">
         <header class="top">
           <div class="topbar-leading">
+            <button class="burger" id="menuButton" type="button" aria-label="Open navigation" aria-expanded="false" title="Menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
+            </button>
             <div class="topbar-heading"><span>STUDENT PORTAL</span><strong>Welcome, ${escapeHtml(nameParts[0] || 'Student')}</strong></div>
           </div>
           <a class="topbar-profile" href="profile.html">
@@ -552,8 +559,10 @@ PAGES.register = {
       <div class="logo center">Enroll<span>Ease</span></div>
       <h2 class="center">Create Account</h2>
       <p class="muted center">Join EnrollEase to manage your enrollment and schedule appointments.</p>
-      ${inputField('regName', 'Full Name', 'text', '', 'placeholder="Juan Dela Cruz"')}
-      ${inputField('regSid', 'Student ID Number / LRN', 'text', '', 'placeholder="8240001 or 12-digit LRN" inputmode="numeric" maxlength="12"')}
+      ${inputField('regFirstName', 'First Name', 'text', '', 'placeholder="Juan"')}
+      ${inputField('regMiddleName', 'Middle Name (Optional)', 'text', '', 'placeholder=""')}
+      ${inputField('regLastName', 'Last Name', 'text', '', 'placeholder="Dela Cruz"')}
+      ${inputField('regSid', 'Student ID Number / LRN', 'text', '', 'placeholder="Student ID or 12-digit LRN" inputmode="numeric" maxlength="12"')}
       ${inputField('regEmail', 'Email Address', 'email', '', 'placeholder="student@example.com"')}
       <a href="register.html" class="btn" style="display:block; text-align:center; text-decoration:none; width:100%; box-sizing:border-box; margin-top:10px;">Proceed to Registration Form</a>
       <p class="center" style="margin-top:14px;">Have an account? <a href="login.html">Login</a></p>
@@ -788,6 +797,18 @@ PAGES['book-appointment'] = {
         saveData('ee_appointments', allAppointments().concat(appointment));
         saveData('ee_last', appointment.id);
         sessionStorage.removeItem('ee_draft');
+
+        if (window.EnrollEaseEmail && typeof window.EnrollEaseEmail.sendBookingSuccess === 'function') {
+          window.EnrollEaseEmail.sendBookingSuccess({
+            email: user.email,
+            name: user.name || user.fullName,
+            studentId: user.sid,
+            referenceNumber: result.appointment.referenceNumber,
+            date: result.appointment.date,
+            time: result.appointment.time
+          }).catch(function() {});
+        }
+
         goTo('confirmation');
       } catch (error) {
         select('#bookingError').textContent = error.message || 'The appointment could not be booked.';
@@ -1412,6 +1433,9 @@ PAGES.profile = {
           <h3 style="margin: 0 0 14px 0; font-size: 16px;">Student Record & Academic Profile</h3>
           <dl class="profile-dl">
             <dt>Student ID / LRN</dt><dd class="font-mono"><b>${escapeHtml(user.sid)}</b></dd>
+            <dt>First Name</dt><dd>${escapeHtml(user.firstName || '')}</dd>
+            <dt>Middle Name</dt><dd>${user.middleName ? escapeHtml(user.middleName) : '<span class="muted">—</span>'}</dd>
+            <dt>Last Name</dt><dd>${escapeHtml(user.lastName || '')}</dd>
             <dt>Degree Program</dt><dd>${escapeHtml(user.program)}</dd>
             <dt>Year Level</dt><dd><b>${escapeHtml(user.year)}</b></dd>
             <dt>Campus</dt><dd>${escapeHtml(user.campus || 'Not set')}</dd>
@@ -1500,7 +1524,7 @@ PAGES.profile = {
 /* 13. Settings */
 PAGES.settings = {
   render() {
-    const notify = loadData('ee_notifications', { email: 1, sms: 0, reminders: 1 });
+    const notify = loadData('ee_notifications', { email: 1, reminders: 1 });
     const user = currentUser();
     const section = user.section || 'Not set';
     const toggle = (key, label) => `
@@ -1513,7 +1537,6 @@ PAGES.settings = {
       <h1>Settings</h1>
       <div class="card"><h3>Notifications</h3>
         ${toggle('email', 'Email notifications')}
-        ${toggle('sms', 'SMS notifications')}
         ${toggle('reminders', 'Appointment reminders')}
       </div>
       <div class="card sec"><h3>Appearance</h3>

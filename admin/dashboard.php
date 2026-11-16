@@ -665,7 +665,7 @@ function h($value): string
       <section class="panel" id="student-eligibility-manager" data-csrf="<?= h($_SESSION['admin_csrf_token']) ?>">
         <form class="filter-form" id="eligibility-student-search">
           <label for="eligibility-student-number">Student ID / LRN</label>
-          <input id="eligibility-student-number" name="studentNumber" type="text" inputmode="numeric" pattern="(824[0-9]{4}|[0-9]{12})" maxlength="12" value="<?= h(isset($_GET['student_number']) && is_string($_GET['student_number']) ? substr(trim($_GET['student_number']), 0, 12) : '') ?>" placeholder="8240000 or 12-digit LRN" required>
+          <input id="eligibility-student-number" name="studentNumber" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" value="<?= h(isset($_GET['student_number']) && is_string($_GET['student_number']) ? substr(trim($_GET['student_number']), 0, 12) : '') ?>" placeholder="Student ID or 12-digit LRN" required>
           <button class="button primary" type="submit">Load student</button>
         </form>
         <p id="eligibility-manager-message" role="status" aria-live="polite"></p>

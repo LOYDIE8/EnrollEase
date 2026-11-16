@@ -150,6 +150,8 @@
             <h2>${escapeHtml(student.name)}</h2>
             <div class="eligibility-meta-tags">
               <span class="meta-tag tag-id">ID: ${escapeHtml(student.studentNumber)}</span>
+              ${student.lastName ? `<span class="meta-tag">Surname: <b>${escapeHtml(student.lastName)}</b></span>` : ''}
+              ${student.firstName ? `<span class="meta-tag">Given: <b>${escapeHtml(student.firstName)}</b></span>` : ''}
               <span class="meta-tag">${escapeHtml(student.email)}</span>
               <span class="meta-tag">${escapeHtml(student.program)}</span>
               <span class="meta-tag ${student.accountActive ? 'tag-active' : 'tag-inactive'}">Account: ${student.accountActive ? 'Active' : 'Inactive'}</span>

@@ -1,5 +1,5 @@
 .burger {
-  display: none !important;
+  display: none;
 }
 
 :root {
@@ -503,16 +503,31 @@ body {
   }
 
   .burger {
-    display: grid;
-    width: 40px;
-    height: 40px;
-    place-items: center;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
     padding: 0;
     border: 1px solid #dce5ef;
-    border-radius: 10px;
-    color: #24425f;
-    background: #fff;
-    font-size: 18px;
+    border-radius: 9px;
+    color: #1768b2;
+    background: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(16, 43, 78, 0.08);
+    transition: all 0.15s ease;
+  }
+
+  .burger:hover,
+  .burger:focus-visible {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f4880;
+  }
+
+  .burger:active {
+    transform: scale(0.96);
   }
 
   .sidebar-backdrop.open {
@@ -546,6 +561,15 @@ body {
   .topbar-profile {
     padding-left: 12px;
     border-left: 1px solid #e2e8f0;
+  }
+
+  .topbar-leading {
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .topbar-heading strong {
+    font-size: 14px;
   }
 
   .main-content .banner {
@@ -697,9 +721,17 @@ body {
 }
 
 [data-theme="dark"] .burger {
-  background: #1e293b;
-  color: #f8fafc;
-  border-color: #334155;
+  background: #1e293b !important;
+  color: #38bdf8 !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+}
+
+[data-theme="dark"] .burger:hover,
+[data-theme="dark"] .burger:focus-visible {
+  background: #334155 !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  color: #7dd3fc !important;
 }
 
 /* Dark Mode Content & Cards */

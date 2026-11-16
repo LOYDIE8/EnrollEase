@@ -1,6 +1,41 @@
-/vendor/
+# Credentials and Environment
 /.env
-/config/mail.local.php
 /config/database.php
 /config/mail.php
+/config/mail.local.php
 /config/app.php
+
+# Package managers & dependencies
+/vendor/
+/node_modules/
+/.venv/
+/__pycache__/
+*.pyc
+
+# Local deployment & build folders
+/INFINITYFREE_UPLOAD/
+/evidence/
+/output/
+/scratch/
+*.log
+
+# Academic paper automation scratch scripts
+build_academic_paper.py
+capture_screenshots_and_tests.py
+check_caption_style.py
+check_toc.py
+crop_assets.py
+extract_template_assets.py
+generate_diagrams.py
+inspect_layout.py
+measure_styles.py
+qa_inspection.py
+test_pw.py
+update_word_and_export_pdf.ps1
+verify_images.py
+
+# System & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

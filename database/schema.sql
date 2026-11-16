@@ -79,7 +79,7 @@ CREATE TABLE students (
   UNIQUE KEY uq_students_number (student_number),
   KEY ix_students_department_status (department_id, academic_status),
   KEY ix_students_campus_status (campus_id, student_status),
-  CONSTRAINT chk_students_number_format CHECK (student_number IS NULL OR student_number REGEXP '^(824[0-9]{4}|[0-9]{12})$'),
+  CONSTRAINT chk_students_number_format CHECK (student_number IS NULL OR student_number REGEXP '^[0-9]{6,12}$'),
   CONSTRAINT fk_students_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
   CONSTRAINT fk_students_department FOREIGN KEY (department_id) REFERENCES departments (id),
   CONSTRAINT fk_students_campus FOREIGN KEY (campus_id) REFERENCES campuses (campus_id),
@@ -579,7 +579,7 @@ INSERT INTO enrollment_eligibility_rules (rule_key, rule_name, is_enabled, rule_
   ('financial', 'No outstanding financial obligation', 1, NULL),
   ('holds', 'No active enrollment hold', 1, NULL),
   ('documents', 'All required enrollment documents verified', 1, NULL),
-  ('student_status', 'Student has an active enrollment status', 1, JSON_ARRAY('active')),
+  ('student_status', 'Student has an active enrollment status', 1, JSON_ARRAY('active', 'regular', 'irregular', 'enrolling')),
   ('other_requirements', 'No unresolved enrollment-blocking requirement', 1, NULL);
 
 INSERT INTO enrollment_document_types (document_name, is_required) VALUES
@@ -700,7 +700,7 @@ JOIN (
 
 -- System settings defaults
 INSERT INTO system_settings (setting_key, setting_value)
-VALUES ('require_registry_match', 'false')
+VALUES ('require_registry_match', 'true')
 ON DUPLICATE KEY UPDATE setting_key = VALUES(setting_key);
 
 -- Default administrator account for local development:
@@ -708,7 +708,7 @@ ON DUPLICATE KEY UPDATE setting_key = VALUES(setting_key);
 -- Email: admin@example.com
 -- Password: Admin-Enrollment-2026! (also accepts Admin123!)
 INSERT INTO users (username, email, password_hash, first_name, last_name, account_type)
-SELECT 'admin', 'admin@example.com', '$2y$10$tekhq2rjhoLm/rgOOX7Msui6bAVvDjo67Ojy1db2c12zFHY2XoK3S', 'System', 'Admin', 'admin'
+SELECT 'admin', 'admin@example.com', '$2y$10$B6Z/MigPBf.OrFRE8osmAOpk0YoKFUoYy82DI892YfaMh3V.q0Bk.', 'System', 'Admin', 'admin'
 FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'admin' OR email = 'admin@example.com');
 
@@ -991,6 +991,46 @@ VALUES
   ('8230023', 'ALICE', 'GLYZLL', 'G.', 'BACHELOR IN TECHNOLOGY AND LIVELIHOOD EDUCATION MAJOR IN HOME ECONOMICS', '3rd Year', 'Regular', 1),
   ('8241407', 'ALINGARO', 'ALTHEA BLAIRE', 'O.', 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '2nd Year', 'Regular', 1),
   ('8221386', 'AUMAN', 'CHRISTIAN JAY', 'R.', 'BACHELOR OF SCIENCE IN INDUSTRIAL ENGINEERING', '4th Year', 'Regular', 1),
-  ('8231041', 'BATAC', 'BLAIRE', 'L.', 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1)
+  ('8231041', 'BATAC', 'BLAIRE', 'L.', 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8245859', 'ABENASA', 'NEAN', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8244541', 'ALARDE', 'JOHN NEIL', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248897', 'ALCANTARA', 'CHRISTINE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8249154', 'ARREGLO', 'CYVINCE JADE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8245972', 'ARREGLO', 'MARIO III', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248986', 'ARREGLO', 'RONALIZA', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8249545', 'ARRIESGADO', 'ASHLEY JEN', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8245834', 'ASIS', 'JULLES', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8245033', 'BACIA', 'TRISHA', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8249060', 'BAQUIR', 'ELAISA', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248300', 'BENSIG', 'DUSTIN RAMECH', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8243745', 'BERSALES', 'LYRA MAE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8247129', 'BOKINGKITO', 'JELINA ANNE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8247025', 'BRION', 'LHIRA CASSANDRA', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8244339', 'CAPECENIO', 'LLOYD', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8243124', 'CASINILLO', 'JHON LESTER', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248514', 'DIAZ', 'JEA', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8246960', 'DORMENTES', 'SAMUEL MASAHIDE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248454', 'FLORES', 'ELAIZA MAE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8244382', 'GODIN', 'EUNICE FAITH', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8243675', 'GULFAN', 'VINCE AHRON', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8247426', 'INOT', 'LORENCE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248349', 'LIMBAGO', 'JICO', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248775', 'MALAMDAG', 'ROCELLE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8247799', 'MAQUILAN', 'IAN ELFRED', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8244988', 'MILLA', 'EUGENIO IV', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8247170', 'MONIñO', 'EARL JASPER', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8243556', 'NOTARTE', 'ASHTON JHUROID', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8246132', 'OLINARES', 'RJ', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8246677', 'PEPITO', 'REIGNER', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8244726', 'PLACENCIA', 'STIFFANY ROSE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8243365', 'POTOT', 'CHRISTIAN', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8247185', 'RESULA', 'ALEXANDER', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8247651', 'ROSOS', 'JOHN LOUISE', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8249308', 'SINANGOTE', 'EN-JEAN', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248759', 'SINANGOTE', 'REINZE MAHR', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8246591', 'SUAN', 'DAIZYBEL', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8245300', 'TANEO', 'JEZZAR LEXUS', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8248862', 'TUMLAD', 'MARK FRANCIS', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1),
+  ('8249037', 'YAP', 'JAMES KEITH', NULL, 'BACHELOR OF SCIENCE IN INFORMATION TECHNOLOGY', '3rd Year', 'Regular', 1)
 ON DUPLICATE KEY UPDATE program = VALUES(program), year_level = VALUES(year_level);
 

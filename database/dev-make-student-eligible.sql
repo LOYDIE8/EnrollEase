@@ -17,9 +17,9 @@ BEGIN
     RESIGNAL;
   END;
 
-  IF p_student_number IS NULL OR p_student_number NOT REGEXP '^(824[0-9]{4}|[0-9]{12})$' THEN
+  IF p_student_number IS NULL OR p_student_number NOT REGEXP '^[0-9]{6,12}$' THEN
     SIGNAL SQLSTATE '45000'
-      SET MESSAGE_TEXT = 'Enter a seven-digit CTU student number beginning with 824 or a 12-digit LRN.';
+      SET MESSAGE_TEXT = 'Enter a valid student number or a 12-digit LRN.';
   END IF;
 
   START TRANSACTION;
@@ -112,5 +112,5 @@ END//
 DELIMITER ;
 
 -- Change the student number before running if testing another local account.
-CALL dev_make_student_eligible('8240000');
+CALL dev_make_student_eligible('8244339');
 DROP PROCEDURE dev_make_student_eligible;

@@ -100,12 +100,23 @@
 
                         <div class="form-row">
                             <div class="input-group">
-                                <label for="regFullName">Full Name *</label>
-                                <input id="regFullName" name="fullName" type="text" maxlength="302" autocomplete="name" required>
+                                <label for="regFirstName">First Name *</label>
+                                <input id="regFirstName" name="firstName" type="text" maxlength="100" autocomplete="given-name" placeholder="e.g. John Neil" required>
+                            </div>
+                            <div class="input-group">
+                                <label for="regLastName">Last Name *</label>
+                                <input id="regLastName" name="lastName" type="text" maxlength="100" autocomplete="family-name" placeholder="e.g. Alarde / Dela Cruz" required>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="input-group">
+                                <label for="regMiddleName">Middle Name <span style="font-size: 10px; opacity: 0.7;">(Optional)</span></label>
+                                <input id="regMiddleName" name="middleName" type="text" maxlength="100" autocomplete="additional-name" placeholder="e.g. Mendoza">
                             </div>
                             <div class="input-group">
                                 <label for="regStudentId">Student ID Number / LRN *</label>
-                                <input id="regStudentId" name="studentId" type="text" inputmode="numeric" pattern="(824[0-9]{4}|[0-9]{12})" maxlength="12" placeholder="8240001 or 12-digit LRN" required>
+                                <input id="regStudentId" name="studentId" type="text" inputmode="numeric" pattern="[0-9]{6,12}" maxlength="12" placeholder="Student ID or 12-digit LRN" required>
                             </div>
                         </div>
 
@@ -177,6 +188,8 @@
 
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <script src="js/email-service.js"></script>
     <script src="entry.js"></script>
     <script src="js/student-auth.js"></script>
 </body>

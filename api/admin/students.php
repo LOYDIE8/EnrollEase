@@ -71,10 +71,10 @@ function admin_student_input(array $request): array
     $yearLevel = $request['yearLevel'] ?? null;
     $status = $request['studentStatus'] ?? null;
 
-    if (!preg_match('/\A(?:824[0-9]{4}|[0-9]{12})\z/', $studentNumber)) {
+    if (!preg_match('/\A[0-9]{6,12}\z/', $studentNumber)) {
         admin_json_response([
             'success' => false,
-            'message' => 'Enter a 7-digit CTU Student ID beginning with 824 or a 12-digit LRN.',
+            'message' => 'Enter a valid Student ID or a 12-digit LRN.',
         ], 400);
     }
     if (

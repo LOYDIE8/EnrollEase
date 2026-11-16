@@ -18,7 +18,7 @@ The project uses PHP, Apache, and MySQL/MariaDB only; it does not require Node.j
 1. Open `http://localhost/phpmyadmin`.
 2. Select **Import** from the top-level page.
 3. Choose `database/schema.sql` and import it. The script creates the `enrollment_system` database, tables, foreign keys, eligibility settings, example schedules, and default appointment times.
-4. Select the `enrollment_system` database, choose **Import**, and import `database/enrollment_system.sql` to add five local test students.
+4. Select the `enrollment_system` database, choose **Import**, and import `database/enrollment_system.sql` to add the 30 local BSIT 3rd Year test students and test scenarios.
 
 `database/schema.sql` is the canonical full schema. It accepts both 7-digit CTU student IDs beginning with `824` and 12-digit LRNs. `database/enrollment_system.sql` is only a local test-data fixture; it is not a second schema.
 
@@ -116,35 +116,37 @@ Follow the prompts for the shared username, email, first name, and last name. Th
 
 The test fixture creates:
 
-| Student ID | Year | Test condition |
-|---|---|---|
-| 8240000 | First Year | Qualified |
-| 8240001 | First Year | Missing and incomplete grades |
-| 8240002 | Second Year | ₱3,500 outstanding balance |
-| 8240003 | Third Year | Missing document and unresolved requirement |
-| 8240004 | Fourth Year | Active enrollment hold |
+| Student ID | Student Name | Year | Test condition |
+|---|---|---|---|
+| 8244339 | Lloyd Capecenio | Third Year | Fully Qualified |
+| 8248300 | Dustin Ramech Bensig | Third Year | Incomplete grade in PC316 |
+| 8249154 | Cyvince Jade Arreglo | Third Year | ₱3,500 outstanding balance |
+| 8249545 | Ashley Jen Arriesgado | Third Year | Missing document (TOR) and unresolved requirement |
+| 8244541 | John Neil Alarde | Third Year | Active enrollment hold |
 
-All five fixture accounts use the local-only password `Local-Enrollment-Test-2026!`. Their `@example.com` addresses are placeholders; replace the qualified student's email with a real test inbox before testing delivery.
+All 30 BSIT fixture accounts use the password `Student123!`. Their institutional emails follow the format `firstname.lastname.id@ctu.edu.ph`.
+
+10 additional BSIT 3rd Year students (e.g. `8247651` John Louise Rosos, `8248759` Reinze Mahr Sinangote, `8245300` Jezzar Lexus Taneo, etc.) exist only in `enrolled_student_registry` to allow demonstrating live student account registration on `register.html`.
 
 Using the initial example schedules (verify they are still future dates):
 
-1. **Qualified Week 1 booking:** Sign in as 8240000 and book a date/time from November 9–13, 2026. Expect a saved appointment and a reference such as `ENR-2026-0001`.
-2. **Wrong year week:** Before 8240002 is otherwise made eligible, update their balance to zero and payment status to `paid`. As this Second Year student, attempt November 9 (Week 1). Expect the backend to reject it as outside the assigned week.
-3. **Missing grade:** Sign in as 8240001. Expect booking to be blocked with the affected subjects listed.
-4. **Incomplete grade:** In phpMyAdmin, change 8240001's IT101 grade to complete; IT312 remains incomplete. Reload the eligibility page and verify that IT312 still blocks booking.
-5. **Outstanding balance:** Sign in as 8240002 before clearing the balance. Expect the ₱3,500 balance to be shown and booking blocked.
-6. **Missing requirement/document:** Sign in as 8240003. Expect the missing enrollment document and unresolved requirement to be shown.
-7. **Active hold:** Sign in as 8240004. Expect the active hold reason to be shown.
-8. **Available date:** Sign in as 8240000 and book any open time on a date in their Week 1. The booking should save once; their second active booking must be rejected.
-9–11. **Daily capacity and concurrent final booking:** For an isolated local test, use a weekday in the First Year schedule (for example November 10) and add 149 active appointment rows via phpMyAdmin using the SQL below. It deliberately reuses the qualified fixture student's ID and is only for the local capacity test. Qualify 8240001 first and make sure it has no active appointment. Its next booking on November 10 should bring the daily total to 150. Then qualify 8240002 and submit the same date: it must fail as full. To test the race, instead populate November 11 to 149 and submit the final booking at the same time from two eligible accounts in separate browsers; exactly one request should succeed. The shared `enrollment_daily_capacity` row serializes all times for that date.
+1. **Qualified Week 3 booking:** Sign in as `8244339` (Lloyd Capecenio) and book a date/time from November 23–27, 2026 (Third Year week). Expect a saved appointment and a reference such as `ENR-2026-0001`.
+2. **Wrong year week:** As this Third Year student, attempt November 9 (Week 1). Expect the backend to reject it as outside the assigned week.
+3. **Incomplete grade:** Sign in as `8248300` (Dustin Ramech Bensig). Expect booking to be blocked with `PC316` listed as incomplete.
+4. **Resolving incomplete grade:** In the admin dashboard (**Student Eligibility Records**), update `8248300`'s `PC316` grade to a passing mark (e.g. `1.75`). Reload the eligibility page and verify that the requirement is now satisfied.
+5. **Outstanding balance:** Sign in as `8249154` (Cyvince Jade Arreglo) before clearing the balance. Expect the ₱3,500 balance to be shown and booking blocked.
+6. **Missing requirement/document:** Sign in as `8249545` (Ashley Jen Arriesgado). Expect the missing enrollment document (TOR) and unresolved requirement to be shown.
+7. **Active hold:** Sign in as `8244541` (John Neil Alarde). Expect the active hold reason to be shown.
+8. **Available date:** Sign in as `8244339` and book any open time on a date in their Week 3. The booking should save once; their second active booking must be rejected.
+9–11. **Daily capacity and concurrent final booking:** For an isolated local test, use a weekday in the Third Year schedule (for example November 24) and add 149 active appointment rows via phpMyAdmin using the SQL below. It deliberately reuses the qualified fixture student's ID and is only for the local capacity test. Qualify `8248300` first and make sure it has no active appointment. Its next booking on November 24 should bring the daily total to 150. Then qualify `8249154` and submit the same date: it must fail as full. To test the race, instead populate November 25 to 149 and submit the final booking at the same time from two eligible accounts in separate browsers; exactly one request should succeed. The shared `enrollment_daily_capacity` row serializes all times for that date.
 
 ```sql
 INSERT INTO appointments
   (public_id, reference_number, student_id, department_id, appointment_status_id,
    appointment_type, scheduled_at, created_by)
-SELECT UUID(), CONCAT('CAP-', REPLACE(UUID(), '-', '')), 8240000,
+SELECT UUID(), CONCAT('CAP-', REPLACE(UUID(), '-', '')), 8244339,
        departments.id, statuses.id, 'Enrollment Appointment',
-       '2026-11-10 08:00:00', users.id
+       '2026-11-24 08:00:00', users.id
 FROM (
   SELECT hundreds.n * 100 + tens.n * 10 + ones.n + 1 AS n
   FROM (SELECT 0 n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
@@ -156,7 +158,7 @@ FROM (
 ) numbers
 JOIN departments ON departments.department_code = 'Registrar'
 JOIN appointment_status AS statuses ON statuses.status_code = 'pending'
-JOIN users ON users.email = 'enrollment-test-8240000@example.com'
+JOIN users ON users.email = 'lloyd.capecenio.339@ctu.edu.ph'
 WHERE numbers.n <= 149;
 ```
 

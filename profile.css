@@ -572,6 +572,11 @@ dd {
 .profile-dl dd {
   margin: 0;
   color: var(--tx);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+#displayEmail {
+  word-break: break-all;
 }
 @media (max-width: 600px) {
   .profile-dl {

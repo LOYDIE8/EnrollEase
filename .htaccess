@@ -1,0 +1,51 @@
+# ==============================================================================
+# EnrollEase - Apache & InfinityFree Web Server Configuration
+# ==============================================================================
+
+# 1. Prevent Directory Indexing (protect browsing folder files)
+Options -Indexes
+
+# 2. Default Index Page (Direct visitors to landing.html)
+DirectoryIndex landing.html index.html index.php
+
+# 3. Block Direct Web Access to Sensitive Files
+<FilesMatch "^(\.git|\.env|composer\.(json|lock)|.*\.md|.*\.sql)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# 4. Protect Internal Configuration and Database Directories
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^config/ - [F,L]
+    RewriteRule ^database/ - [F,L]
+</IfModule>
+
+# 5. Security Headers
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# 6. Default Charset & MIME Types
+AddDefaultCharset UTF-8
+AddType text/css .css
+AddType application/javascript .js
+AddType application/json .json
+
+# 7. Browser Caching for Performance (InfinityFree)
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+    ExpiresByType image/png "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/svg+xml "access plus 1 month"
+</IfModule>

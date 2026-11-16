@@ -9,11 +9,19 @@ student_verify_origin();
 $request = student_read_json();
 
 $studentNumber = trim(is_string($request['studentId'] ?? null) ? $request['studentId'] : '');
-$fullName = trim(is_string($request['fullName'] ?? null) ? $request['fullName'] : '');
-$nameParts = preg_split('/\s+/u', $fullName, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-$firstName = array_shift($nameParts) ?? '';
-$lastName = array_pop($nameParts) ?? '';
-$middleName = implode(' ', $nameParts);
+$firstName = trim(is_string($request['firstName'] ?? null) ? $request['firstName'] : '');
+$middleName = trim(is_string($request['middleName'] ?? null) ? $request['middleName'] : '');
+$lastName = trim(is_string($request['lastName'] ?? null) ? $request['lastName'] : '');
+
+if ($firstName === '' && $lastName === '') {
+    $fullName = trim(is_string($request['fullName'] ?? null) ? $request['fullName'] : '');
+    $nameParts = preg_split('/\s+/u', $fullName, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $firstName = array_shift($nameParts) ?? '';
+    $lastName = array_pop($nameParts) ?? '';
+    $middleName = implode(' ', $nameParts);
+} else {
+    $fullName = trim(implode(' ', array_filter([$firstName, $middleName, $lastName])));
+}
 $email = strtolower(trim(is_string($request['email'] ?? null) ? $request['email'] : ''));
 $phone = trim(is_string($request['phone'] ?? null) ? $request['phone'] : '');
 $program = trim(is_string($request['program'] ?? null) ? $request['program'] : '');
@@ -28,10 +36,10 @@ if (
 ) {
     student_campus_access_denied();
 }
-if (!preg_match('/\A(?:824[0-9]{4}|[0-9]{12})\z/', $studentNumber)) {
+if (!preg_match('/\A[0-9]{6,12}\z/', $studentNumber)) {
     student_json_response([
         'success' => false,
-        'message' => 'Enter a 7-digit CTU Student ID beginning with 824 or a 12-digit LRN.',
+        'message' => 'Enter a valid Student ID or a 12-digit LRN.',
     ], 400);
 }
 if (
@@ -41,7 +49,7 @@ if (
     !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190 ||
     !preg_match('/\A[\d\s()+-]{7,32}\z/', $phone)
 ) {
-    student_json_response(['success' => false, 'message' => 'Enter a full name, valid email address, and valid phone number.'], 400);
+    student_json_response(['success' => false, 'message' => 'Enter your first name, last name, a valid email address, and valid phone number.'], 400);
 }
 if (
     !is_string($password) || strlen($password) < 8 || strlen($password) > 72 ||
@@ -81,27 +89,53 @@ try {
         $requireRegistryMatch = ($decoded === true || $decoded === 1 || $decoded === '1' || $rawSetting === 'true' || $rawSetting === '1');
     }
 
+    $regQuery = $database->prepare('SELECT last_name, first_name, middle_name, program, year_level FROM enrolled_student_registry WHERE student_number = ? LIMIT 1');
+    $regQuery->execute([$studentNumber]);
+    $regRecord = $regQuery->fetch();
+
     if ($requireRegistryMatch) {
-        $regQuery = $database->prepare('SELECT last_name FROM enrolled_student_registry WHERE student_number = ? LIMIT 1');
-        $regQuery->execute([$studentNumber]);
-        $regLastName = $regQuery->fetchColumn();
-        if ($regLastName === false || strcasecmp(trim((string)$regLastName), trim($lastName)) !== 0) {
+        if (!$regRecord) {
             student_json_response([
                 'success' => false,
-                'message' => 'Student ID/LRN and last name do not match the official enrolled student registry. Please contact the registrar.',
+                'message' => 'Student ID/LRN was not found in the official enrolled student registry. Please contact the registrar.',
+            ], 422);
+        }
+
+        $regLastName = (string)$regRecord['last_name'];
+        $cleanReg = strtoupper(trim(preg_replace('/[.,]/', '', $regLastName)));
+        $cleanLast = strtoupper(trim(preg_replace('/[.,]/', '', $lastName)));
+        $cleanFull = strtoupper(trim(preg_replace('/[.,]/', '', $fullName)));
+
+        $matched = ($cleanReg === $cleanLast) || str_contains($cleanFull, $cleanReg);
+        if (!$matched) {
+            $regWords = preg_split('/\s+/', $cleanReg, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+            foreach ($regWords as $rw) {
+                if (in_array($rw, ['JR', 'SR', 'II', 'III', 'IV'], true)) {
+                    continue;
+                }
+                if ($rw === $cleanLast || str_contains($cleanFull, $rw)) {
+                    $matched = true;
+                    break;
+                }
+            }
+        }
+
+        if (!$matched) {
+            student_json_response([
+                'success' => false,
+                'message' => 'The entered name does not match the registered name for this Student ID in the official registry. Please verify your details or contact the registrar.',
             ], 422);
         }
     }
-
-    $regRecordStmt = $database->prepare('SELECT program, year_level FROM enrolled_student_registry WHERE student_number = ? LIMIT 1');
-    $regRecordStmt->execute([$studentNumber]);
-    $regRecord = $regRecordStmt->fetch();
     if ($regRecord) {
         if (!empty($regRecord['program'])) {
             $program = $regRecord['program'];
         }
         if (!empty($regRecord['year_level'])) {
             $yearLevel = $regRecord['year_level'];
+        }
+        if ($middleName === '' && !empty($regRecord['middle_name'])) {
+            $middleName = (string)$regRecord['middle_name'];
         }
     }
     if ($program === '' || $program === 'Not provided') {
@@ -168,9 +202,25 @@ try {
     $database->commit();
     auth_rate_limit_clear($database, 'student-register', $email);
 
+    // Send account creation welcome email if configured
+    try {
+        require_once dirname(__DIR__) . '/mailer.php';
+        if (enrollease_is_mail_configured()) {
+            enrollease_notify_account_created($email, $firstName, $lastName, $studentNumber, $program, $yearLevel);
+        }
+    } catch (Throwable $mailEx) {
+        error_log('Student registration welcome email failed: ' . $mailEx->getMessage());
+    }
+
     student_json_response([
         'success' => true,
         'studentId' => $studentNumber,
+        'email' => $email,
+        'firstName' => $firstName,
+        'lastName' => $lastName,
+        'fullName' => trim($firstName . ' ' . $lastName),
+        'program' => $program,
+        'yearLevel' => $yearLevel,
         'message' => 'Account created successfully.',
     ], 201);
 } catch (Throwable $error) {

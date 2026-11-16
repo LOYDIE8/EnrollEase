@@ -10,7 +10,19 @@ function ensure_student_baseline_eligibility(PDO $database, int $studentId): voi
     $hasSubjects = (int)$database->query("SELECT COUNT(*) FROM student_enrollment_subjects WHERE student_id = {$studentId}")->fetchColumn() > 0;
 
     if (!$hasGrades && !$hasFinancial && !$hasSubjects) {
-        // Initialize mock baseline records for newly registered students (simulating MIS sync)
+        // Only grant baseline mock clearance if the student exists in the official enrolled registry!
+        $sQuery = $database->prepare("SELECT student_number FROM students WHERE id = ? LIMIT 1");
+        $sQuery->execute([$studentId]);
+        $sNum = $sQuery->fetchColumn();
+        if ($sNum) {
+            $regCheck = $database->prepare("SELECT 1 FROM enrolled_student_registry WHERE student_number = ? LIMIT 1");
+            $regCheck->execute([$sNum]);
+            if (!$regCheck->fetchColumn()) {
+                return;
+            }
+        }
+
+        // Initialize mock baseline records for newly registered students from the registry (simulating MIS sync)
         $finStmt = $database->prepare("INSERT INTO financial_records (student_id, balance, payment_status, description) VALUES (?, 0.00, 'paid', 'Tuition & Fees Clearance')");
         $finStmt->execute([$studentId]);
 
@@ -102,7 +114,7 @@ function enrollment_eligibility(PDO $database, int $studentId): array
     ensure_student_baseline_eligibility($database, $studentId);
     $add('student', 'Student information verified',
         (bool)$student['is_active'] && $student['campus_name'] === 'Daanbantayan Campus' &&
-        preg_match('/\A(?:824[0-9]{4}|[0-9]{12})\z/', (string)$student['student_number']) === 1 &&
+        preg_match('/\A[0-9]{6,12}\z/', (string)$student['student_number']) === 1 &&
         trim($student['first_name'] . $student['last_name']) !== '' && filter_var($student['email'], FILTER_VALIDATE_EMAIL),
         [
             $student['campus_name'] !== 'Daanbantayan Campus'
@@ -251,14 +263,27 @@ function enrollment_eligibility(PDO $database, int $studentId): array
                 $rules['student_status']['value']
             )))
             : [];
+
+        // Ensure standard CTU collegiate statuses ('regular', 'irregular', 'active', 'enrolling') pass
+        $normalizedAllowed = $allowedStatuses;
+        if (in_array('active', $normalizedAllowed, true) || empty($normalizedAllowed)) {
+            $normalizedAllowed[] = 'regular';
+            $normalizedAllowed[] = 'irregular';
+            $normalizedAllowed[] = 'active';
+            $normalizedAllowed[] = 'enrolling';
+            $normalizedAllowed = array_values(array_unique($normalizedAllowed));
+        }
+
         $currentStatus = strtolower((string)$student['academic_status']);
-        $passed = $allowedStatuses !== [] && in_array($currentStatus, $allowedStatuses, true);
+        $passed = ($currentStatus === 'regular' || $currentStatus === 'active' || $currentStatus === 'irregular')
+            || in_array($currentStatus, $normalizedAllowed, true);
+
         $reason = $passed
             ? []
             : ['Student status "' . $student['academic_status'] . '" is not in the allowed enrollment statuses.'];
         $add('student_status', 'Student enrollment status', $passed, $reason, [
             'Current status: ' . $student['academic_status'],
-            'Allowed statuses: ' . ($allowedStatuses ? implode(', ', $allowedStatuses) : 'not configured'),
+            'Allowed statuses: ' . ($normalizedAllowed ? implode(', ', $normalizedAllowed) : 'not configured'),
         ]);
     }
 

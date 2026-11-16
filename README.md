@@ -11,8 +11,8 @@ Repository: `https://github.com/LOYDIE8/EnrollEase.git`
   - **Username / Email**: `admin` or `admin@example.com`
   - **Password**: `Admin123!` (or `Admin-Enrollment-2026!`)
 - **Student Portal**: `http://localhost/EnrollEase/login.html` (or port `:8888`)
-  - **Student ID**: `8240000`
-  - **Password**: `Local-Enrollment-Test-2026!`
+  - **Student ID**: `8244339` (Lloyd Capecenio)
+  - **Password**: `Student123!`
 
 ### Database Setup
 1. In phpMyAdmin (`http://localhost/phpmyadmin`):
@@ -50,17 +50,33 @@ Copy `config\app.example.php` to the ignored `config\app.php` and set `debug` to
 
 ## Local test accounts
 
-Import `database/enrollment_system.sql` after `database/schema.sql`. All fixture accounts use the local-only password `Local-Enrollment-Test-2026!`.
+Import `database/enrollment_system.sql` after `database/schema.sql`. All 30 registered BSIT 3rd Year test accounts use the password `Student123!`.
 
-| Student number | Expected eligibility result |
-|---|---|
-| `8240000` | Qualified; eligible for a booking when the assigned schedule is active. |
-| `8240001` | Blocked by missing/incomplete grades (IT101 and IT312). |
-| `8240002` | Blocked by an outstanding ₱3,500 balance. |
-| `8240003` | Blocked by a missing required document and unresolved Transcript of Records requirement. |
-| `8240004` | Blocked by an active enrollment hold. |
+| Student number | Student Name | Expected eligibility result |
+|---|---|---|
+| `8244339` | Capecenio, Lloyd | Fully Qualified; eligible for booking when 3rd Year schedule is active. |
+| `8248300` | Bensig, Dustin Ramech | Blocked by incomplete grade in `PC316`. |
+| `8249154` | Arreglo, Cyvince Jade | Blocked by an outstanding ₱3,500 balance. |
+| `8249545` | Arriesgado, Ashley Jen | Blocked by missing required document (TOR) and unresolved requirement. |
+| `8244541` | Alarde, John Neil | Blocked by active Registrar/Library clearance hold. |
 
-These are local test accounts only. Their `@example.com` addresses are placeholders.
+These accounts are seeded with official BSIT 3rd Year subjects (`PC315`, `PC315L`, `PC316`, `PC317`, `PC3180`, `GEE-FE`) and collegiate numerical grades (1.00–2.25). Institutional emails follow the format `firstname.lastname.id@ctu.edu.ph`.
+
+### Live Account Registration Demo Accounts (Pre-seeded in Registry)
+The following 10 BSIT 3rd Year students are present in the official enrolled student registry (`enrolled_student_registry`), but have **no accounts registered yet**. They are reserved for demonstrating new account registration on `register.html`:
+
+| Student ID | Last Name | First Name | Course & Year Level |
+|---|---|---|---|
+| `8247651` | Rosos | John Louise | BSIT 3rd Year |
+| `8248759` | Sinangote | Reinze Mahr | BSIT 3rd Year |
+| `8245300` | Taneo | Jezzar Lexus | BSIT 3rd Year |
+| `8248862` | Tumlad | Mark Francis | BSIT 3rd Year |
+| `8249037` | Yap | James Keith | BSIT 3rd Year |
+| `8244382` | Godin | Eunice Faith | BSIT 3rd Year |
+| `8248775` | Malamdag | Rocelle | BSIT 3rd Year |
+| `8244726` | Placencia | Stiffany Rose | BSIT 3rd Year |
+| `8249308` | Sinangote | En-Jean | BSIT 3rd Year |
+| `8246591` | Suan | Daizybel | BSIT 3rd Year |
 
 For a locally registered student that needs to be made eligible for testing, edit the student number in the final `CALL` in `database/dev-make-student-eligible.sql` and import/run that script after `database/schema.sql`. It deliberately marks grades complete, zeroes local balances, releases enrollment holds, resolves blocking requirements, and verifies all required documents. It is local-testing-only and must never be run against production or shared data.
 

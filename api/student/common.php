@@ -143,6 +143,9 @@ function student_public_profile(array $profile): array
 
     return [
         'name' => $name,
+        'firstName' => $profile['first_name'] ?? '',
+        'middleName' => $profile['middle_name'] ?? '',
+        'lastName' => $profile['last_name'] ?? '',
         'sid' => $profile['student_number'],
         'email' => $profile['email'],
         'contact' => $profile['phone'] ?? '',
@@ -181,77 +184,32 @@ function student_campus_access_denied(): void
 
 function student_mail_is_configured(): bool
 {
-    $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
-    if (!is_file($autoload)) {
-        return false;
-    }
-    $mailConfigFile = dirname(__DIR__, 2) . '/config/mail.php';
-    if (!is_file($mailConfigFile)) {
-        return false;
-    }
-    try {
-        $configuration = require $mailConfigFile;
-        if (!is_array($configuration)) {
-            return false;
-        }
-        return !empty($configuration['host']) &&
-               !empty($configuration['username']) &&
-               !empty($configuration['password']) &&
-               filter_var($configuration['from_email'] ?? '', FILTER_VALIDATE_EMAIL) !== false;
-    } catch (Throwable $e) {
-        return false;
-    }
+    require_once dirname(__DIR__) . '/mailer.php';
+    return enrollease_is_mail_configured();
 }
 
 function student_send_appointment_email(array $profile, array $appointment, string $event): bool
 {
-    $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
-    if (!is_file($autoload)) {
-        throw new RuntimeException('PHPMailer is not installed. Run Composer install for this project.');
-    }
-    require_once $autoload;
-    $configuration = require dirname(__DIR__, 2) . '/config/mail.php';
-    if (
-        $configuration['host'] === '' ||
-        $configuration['username'] === '' ||
-        $configuration['password'] === '' ||
-        !filter_var($configuration['from_email'], FILTER_VALIDATE_EMAIL) ||
-        !filter_var($profile['email'], FILTER_VALIDATE_EMAIL)
-    ) {
-        throw new RuntimeException('SMTP configuration or the student email address is incomplete.');
+    require_once dirname(__DIR__) . '/mailer.php';
+    $email = (string)($profile['email'] ?? '');
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return false;
     }
 
-    $mailer = new \PHPMailer\PHPMailer\PHPMailer(true);
-    $mailer->isSMTP();
-    $mailer->Host = $configuration['host'];
-    $mailer->SMTPAuth = true;
-    $mailer->Username = $configuration['username'];
-    $mailer->Password = $configuration['password'];
-    $mailer->Port = $configuration['port'];
-    $mailer->SMTPSecure = $configuration['port'] === 465
-        ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
-        : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
-    $mailer->CharSet = 'UTF-8';
-    $mailer->setFrom($configuration['from_email'], $configuration['from_name']);
-    $mailer->addAddress($profile['email'], trim($profile['first_name'] . ' ' . $profile['last_name']));
-    $mailer->isHTML(false);
+    $firstName = (string)($profile['first_name'] ?? '');
+    $lastName = (string)($profile['last_name'] ?? '');
+    $studentNumber = (string)($profile['student_number'] ?? '');
+    $yearLevel = (string)($profile['year_level'] ?? '');
 
-    $date = date('F j, Y', strtotime($appointment['scheduled_at']));
-    $time = date('g:i A', strtotime($appointment['scheduled_at']));
-    $weekStart = $appointment['week_start'] ?? $appointment['schedule_start'] ?? '';
-    $weekEnd = $appointment['week_end'] ?? $appointment['schedule_end'] ?? '';
-    $week = $weekStart !== '' && $weekEnd !== ''
-        ? date('F j', strtotime($weekStart)) . '–' . date('F j, Y', strtotime($weekEnd))
-        : 'Week ' . (enrollment_year_assignment((string)($profile['year_level'] ?? ''))['week_number'] ?? '—');
-    $mailer->Subject = 'Enrollment Appointment ' . ucfirst($event);
-    $mailer->Body = "Hello " . $profile['first_name'] . " " . $profile['last_name'] . ",\n\n";
-    $mailer->Body .= "Your enrollment appointment has been {$event}.\n\n";
-    $mailer->Body .= "Student name: " . $profile['first_name'] . " " . $profile['last_name'] . "\n";
-    $mailer->Body .= "Student ID: " . $profile['student_number'] . "\n";
-    $mailer->Body .= "Year level: " . ($profile['year_level'] ?? '—') . "\n";
-    $mailer->Body .= "Enrollment week: {$week}\n";
-    $mailer->Body .= "Appointment date: {$date}\nAppointment time: {$time}\n";
-    $mailer->Body .= "Reference number: " . $appointment['reference_number'] . "\n\n";
-    $mailer->Body .= "Please arrive 15 minutes early and bring your verified enrollment documents and student ID.\n";
-    return $mailer->send();
+    if ($event === 'confirmed') {
+        return enrollease_notify_enrollment_confirmed($email, $firstName, $lastName, $studentNumber, $appointment, $yearLevel);
+    }
+    if ($event === 'cancelled') {
+        return enrollease_notify_appointment_cancelled($email, $firstName, $lastName, $studentNumber, $appointment, $yearLevel);
+    }
+    if ($event === 'rescheduled') {
+        return enrollease_notify_appointment_rescheduled($email, $firstName, $lastName, $studentNumber, $appointment, $yearLevel);
+    }
+
+    return enrollease_notify_appointment_booked($email, $firstName, $lastName, $studentNumber, $appointment, $yearLevel);
 }
