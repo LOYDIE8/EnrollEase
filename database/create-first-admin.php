@@ -7,6 +7,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../api/admin/database.php';
+require_once __DIR__ . '/../api/password-hash.php';
 
 function prompt(string $label): string
 {
@@ -67,7 +68,7 @@ try {
     $insertUser->execute([
         $username,
         $email,
-        password_hash($password, PASSWORD_DEFAULT),
+        app_hash_password($password),
         $firstName,
         $lastName,
     ]);

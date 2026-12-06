@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
 require_once __DIR__ . '/../enrollment-eligibility.php';
+require_once __DIR__ . '/../password-hash.php';
 student_session_start();
 student_require_method('POST');
 student_verify_origin();
@@ -176,7 +177,7 @@ try {
     );
     $userQuery->execute([
         $email,
-        password_hash($password, PASSWORD_DEFAULT),
+        app_hash_password($password),
         $firstName,
         $lastName,
         $phone,

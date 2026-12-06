@@ -171,20 +171,23 @@ function todayString() {
   return now.toISOString().slice(0, 10);
 }
 
-// "2026-10-14" -> "Wed, Oct 14, 2026"
+// "2026-10-14" (or "2026-10-14 00:00:00") -> "Wed, Oct 14, 2026"
 function formatDate(dateString) {
-  return new Date(dateString + 'T00:00').toLocaleDateString('en-US', {
+  const datePart = String(dateString || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return '—';
+  const parsed = new Date(datePart + 'T00:00');
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return parsed.toLocaleDateString('en-US', {
     weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
   });
 }
 
-// Real Date object of an appointment (needed to know if it is in the past).
+// Date object of an appointment (needed to know if it is in the past).
+// Since we're using date-only appointments, compare date to today.
 function appointmentDateTime(appt) {
-  const time = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(appt.time);
-  if (!time) return new Date(NaN);
-  const hour12 = Number(time[1]) % 12;
-  const hour24 = hour12 + (time[3].toUpperCase() === 'PM' ? 12 : 0);
-  return new Date(appt.date + 'T' + String(hour24).padStart(2, '0') + ':' + time[2] + ':00');
+  const datePart = String(appt && appt.date || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return new Date(NaN);
+  return new Date(datePart + 'T00:00:00');
 }
 
 function isPast(appt) {
@@ -364,10 +367,6 @@ function renderQueuePassCard(appt, title = 'Appointment Confirmed!') {
           <div class="queue-pass-field">
             <span class="q-label">Appointment Date</span>
             <span class="q-val"><b>${formatDate(appt.date)}</b></span>
-          </div>
-          <div class="queue-pass-field">
-            <span class="q-label">Designated Time Slot</span>
-            <span class="q-val"><b>${appt.time}</b></span>
           </div>
         </div>
 
@@ -599,7 +598,7 @@ PAGES.dashboard = {
           </a>
         </h1>
         <p style="margin:0">${next
-          ? 'Next appointment: ' + formatDate(next.date) + ' at ' + next.time + ' (' + next.type + ')'
+          ? 'Next appointment: ' + formatDate(next.date) + ' (' + next.type + ')'
           : 'You have no upcoming appointments.'}</p>
       </div>
 
@@ -628,7 +627,7 @@ PAGES.dashboard = {
         ${tile('my-schedule.html', '🗓️', 'My Schedule', '<p class="muted">Upcoming and past</p>')}
         ${tile('my-schedule.html', '🎟️', 'Queue Number',
                next ? `<div class="q">${next.queue}</div>` : '<p class="muted">No active queue</p>')}
-        ${tile('enrollment.html', '🎓', 'Enrollment & COR', '<p class="muted">Official Study Load (COR)</p>')}
+        ${tile('enrollment.html', '🎓', 'Enrollment Details', '<p class="muted">enrollment status</p>')}
       </div>
 
       <div class="dashboard-footer-bar">
@@ -734,7 +733,7 @@ PAGES['book-appointment'] = {
       renderEligibility({ eligible: true, checks: [] }, result.student, result.schedule);
       slots = result.slots;
       slotSelect.innerHTML = '<option value="">Select an available slot</option>' +
-        slots.map((slot, index) => `<option value="${index}" ${slot.remaining === 0 ? 'disabled' : ''}>${escapeHtml(formatDate(slot.date))} · ${slot.dailyBooked}/${slot.dailyCapacity} students (${slot.dailyRemaining} daily slots left) · ${escapeHtml(slot.time)}${slot.remaining === 0 ? ' — FULL' : ''}</option>`).join('');
+        slots.map((slot, index) => `<option value="${index}" ${slot.remaining === 0 ? 'disabled' : ''}>${escapeHtml(formatDate(slot.date))} · ${slot.booked}/${slot.capacity} students (${slot.remaining} daily slots left)${slot.remaining === 0 ? ' — FULL' : ''}</option>`).join('');
       slotPicker.hidden = !result.schedule || slots.length === 0;
       if (result.message) resultBox.insertAdjacentHTML('beforeend', `<p>${escapeHtml(result.message)}</p>`);
       else if (!slots.length) resultBox.insertAdjacentHTML('beforeend', '<p>No enrollment appointment time slots are configured for your assigned week.</p>');
@@ -769,7 +768,7 @@ PAGES['book-appointment'] = {
             'Content-Type': 'application/json',
             'X-CSRF-Token': sessionStorage.getItem('ee_csrf') || ''
           },
-          body: JSON.stringify({ date: slot.date, time: slot.time })
+          body: JSON.stringify({ date: slot.date })
         });
         if (response.status === 401) return redirectToLogin();
         const result = await response.json();
@@ -789,7 +788,6 @@ PAGES['book-appointment'] = {
           sid: user.sid,
           type: 'Enrollment Appointment',
           date: result.appointment.date,
-          time: result.appointment.time,
           queue: result.appointment.referenceNumber,
           status: result.appointment.status,
           emailSent: result.appointment.emailSent
@@ -804,8 +802,7 @@ PAGES['book-appointment'] = {
             name: user.name || user.fullName,
             studentId: user.sid,
             referenceNumber: result.appointment.referenceNumber,
-            date: result.appointment.date,
-            time: result.appointment.time
+            date: result.appointment.date
           }).catch(function() {});
         }
 
@@ -871,8 +868,8 @@ PAGES['my-schedule'] = {
       <div class="card ap" style="${isMissed ? 'border-left:4px solid #ef4444;' : ''}">
         <div>
           <b>${appt.type}</b>
-          <div class="muted">${formatDate(appt.date)} · ${appt.time}${isActive ? ' · Queue ' + appt.queue : ''}</div>
-          ${isMissed ? '<div style="font-size:12px;color:#dc2626;margin-top:4px;">This scheduled appointment time has passed. Please reschedule below.</div>' : ''}
+          <div class="muted">${formatDate(appt.date)}${isActive ? ' · Queue ' + appt.queue : ''}</div>
+          ${isMissed ? '<div style="font-size:12px;color:#dc2626;margin-top:4px;">This scheduled appointment date has passed. Please reschedule below.</div>' : ''}
         </div>
         ${statusBadge}
         ${isActive ? `<div class="row">
@@ -906,7 +903,6 @@ PAGES['my-schedule'] = {
             ${detailsList({
               'Appointment': appt.type,
               'Date': formatDate(appt.date),
-              'Time': appt.time,
               'Status': appt.status
             })}
             <div style="margin-top:14px;padding:10px 12px;background:rgba(59,130,246,0.06);border-radius:6px;font-size:12px;color:var(--mu)">
@@ -964,6 +960,7 @@ PAGES['my-schedule'] = {
             );
             saveData('ee_appointments', updated);
             select('#app').innerHTML = PAGES['my-schedule'].render();
+            bindSidebarControls();
             bindDetails();
             bindAppointmentActions();
             showToast(result.message, !result.appointment.emailSent);
@@ -998,6 +995,7 @@ PAGES['my-schedule'] = {
         );
         saveData('ee_appointments', existing.concat(serverAppointments));
         select('#app').innerHTML = PAGES['my-schedule'].render();
+        bindSidebarControls();
         bindDetails();
         bindAppointmentActions();
       })
@@ -1084,9 +1082,9 @@ PAGES.reschedule = {
         statusBox.textContent = result.message || 'No appointment slots are currently open for rescheduling.';
         return;
       }
-      slotSelect.innerHTML = '<option value="">Select a new date and time</option>' +
+      slotSelect.innerHTML = '<option value="">Select a new date</option>' +
         slots.map((slot, index) =>
-          `<option value="${index}" ${slot.remaining === 0 ? 'disabled' : ''}>${escapeHtml(formatDate(slot.date))} · ${slot.dailyBooked}/${slot.dailyCapacity} students (${slot.dailyRemaining} daily slots left) · ${escapeHtml(slot.time)}${slot.remaining === 0 ? ' — FULL' : ''}</option>`
+          `<option value="${index}" ${slot.remaining === 0 ? 'disabled' : ''}>${escapeHtml(formatDate(slot.date))} · ${slot.booked}/${slot.capacity} students (${slot.remaining} daily slots left)${slot.remaining === 0 ? ' — FULL' : ''}</option>`
         ).join('');
       slotSelect.disabled = false;
       statusBox.textContent = result.message || 'Select an available time. Your current appointment remains active until the change is confirmed.';
@@ -1110,7 +1108,7 @@ PAGES.reschedule = {
             'Content-Type': 'application/json',
             'X-CSRF-Token': sessionStorage.getItem('ee_csrf') || ''
           },
-          body: JSON.stringify({ referenceNumber, date: slot.date, time: slot.time })
+          body: JSON.stringify({ referenceNumber, date: slot.date })
         });
         if (response.status === 401) return redirectToLogin();
         const result = await response.json();
@@ -1123,7 +1121,6 @@ PAGES.reschedule = {
             ? {
                 ...appointment,
                 date: result.appointment.date,
-                time: result.appointment.time,
                 status: result.appointment.status,
                 emailSent: result.appointment.emailSent
               }
@@ -1689,6 +1686,29 @@ const startApplication = async () => {
   }
 
   // Sidebar buttons (only exist on logged-in pages)
+  bindSidebarControls();
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const sidebar = select('#sidebar');
+    const sidebarBackdrop = select('#sidebarBackdrop');
+    const menuButton = select('#menuButton');
+    if (sidebar) sidebar.classList.remove('open');
+    if (sidebarBackdrop) sidebarBackdrop.classList.remove('open');
+    if (menuButton) {
+      menuButton.setAttribute('aria-expanded', 'false');
+      menuButton.setAttribute('aria-label', 'Open navigation');
+    }
+  });
+
+  // Show a message left by the previous page
+  const message = sessionStorage.getItem('ee_flash');
+  if (message) {
+    sessionStorage.removeItem('ee_flash');
+    showToast(message);
+  }
+};
+
+function bindSidebarControls() {
   const menuButton = select('#menuButton');
   const sidebar = select('#sidebar');
   const sidebarBackdrop = select('#sidebarBackdrop');
@@ -1700,25 +1720,17 @@ const startApplication = async () => {
       menuButton.setAttribute('aria-label', 'Open navigation');
     }
   };
-  if (menuButton) menuButton.onclick = () => {
-    const isOpen = sidebar.classList.toggle('open');
-    if (sidebarBackdrop) sidebarBackdrop.classList.toggle('open', isOpen);
-    menuButton.setAttribute('aria-expanded', String(isOpen));
-    menuButton.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
-  };
+  if (menuButton && sidebar) {
+    menuButton.onclick = () => {
+      const isOpen = sidebar.classList.toggle('open');
+      if (sidebarBackdrop) sidebarBackdrop.classList.toggle('open', isOpen);
+      menuButton.setAttribute('aria-expanded', String(isOpen));
+      menuButton.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
+    };
+  }
   if (sidebarBackdrop) sidebarBackdrop.onclick = closeSidebar;
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeSidebar();
-  });
   const sidebarLogout = select('#sidebarLogout');
   if (sidebarLogout) sidebarLogout.onclick = event => { event.preventDefault(); confirmLogout(); };
-
-  // Show a message left by the previous page
-  const message = sessionStorage.getItem('ee_flash');
-  if (message) {
-    sessionStorage.removeItem('ee_flash');
-    showToast(message);
-  }
-};
+}
 
 startApplication();

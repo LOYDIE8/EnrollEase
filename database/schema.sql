@@ -587,11 +587,11 @@ INSERT INTO enrollment_document_types (document_name, is_required) VALUES
   ('Student identification', 1);
 
 INSERT INTO enrollment_schedules (year_level, week_number, start_date, end_date, status) VALUES
-  ('First Year', 1, '2026-11-09', '2026-11-13', 'Active'),
-  ('Second Year', 2, '2026-11-16', '2026-11-20', 'Active'),
-  ('Third Year', 3, '2026-11-23', '2026-11-27', 'Active'),
-  ('Fourth Year', 4, '2026-11-30', '2026-12-04', 'Active'),
-  ('Late Enrollment', 5, '2026-12-07', '2026-12-11', 'Active');
+  ('First Year', 1, '2027-01-04', '2027-01-08', 'Active'),
+  ('Second Year', 2, '2027-01-11', '2027-01-15', 'Active'),
+  ('Third Year', 3, '2027-01-18', '2027-01-22', 'Active'),
+  ('Fourth Year', 4, '2027-01-25', '2027-01-29', 'Active'),
+  ('Late Enrollment', 5, '2027-02-01', '2027-02-05', 'Active');
 
 INSERT INTO enrollment_daily_capacity (appointment_date)
 SELECT DISTINCT DATE_ADD(schedules.start_date, INTERVAL offsets.day_offset DAY)

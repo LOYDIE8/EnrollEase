@@ -59,10 +59,15 @@ try {
     $currentDateQuery = $database->prepare('SELECT CURRENT_DATE');
     $currentDateQuery->execute();
     $currentDate = (string)$currentDateQuery->fetchColumn();
-    if ($currentDate < $schedule['start_date']) {
+    
+    // Calculate booking open date: 60 days before enrollment starts
+    $scheduleStartDate = new DateTime($schedule['start_date']);
+    $bookingOpenDate = $scheduleStartDate->sub(new DateInterval('P60D'))->format('Y-m-d');
+    
+    if ($currentDate < $bookingOpenDate) {
         $msg = !empty($schedule['is_late'])
-            ? 'You missed your assigned enrollment week (Week ' . ($schedule['missed_week'] ?? '') . '). You can only enroll during Late Enrollment, which opens on ' . $schedule['start_date'] . ' (Week 5).'
-            : 'Booking has not opened yet for your year level (opens on ' . $schedule['start_date'] . ').';
+            ? 'You missed your assigned enrollment week (Week ' . ($schedule['missed_week'] ?? '') . '). You can only enroll during Late Enrollment, which opens on ' . $bookingOpenDate . ' (Week 5).'
+            : 'Booking opens 60 days before your enrollment week (opens on ' . $bookingOpenDate . ').';
         student_json_response([
             'success' => false,
             'eligible' => true,
@@ -108,62 +113,41 @@ try {
         ]);
     }
 
-    $excludeSlot = $excludeAppointmentId === null ? '' : ' AND booked.id <> ?';
-    $excludeDaily = $excludeAppointmentId === null ? '' : ' AND a.id <> ?';
+    $excludeSlot = $excludeAppointmentId === null ? '' : ' AND appointments.id <> ?';
     $query = $database->prepare(
-        'SELECT slots.slot_date, slots.slot_time, slots.capacity,
-                capacity.daily_capacity, COUNT(booked.id) AS slot_booked,
-                COALESCE(daily.daily_booked, 0) AS daily_booked,
-                GREATEST(
-                    0,
-                    LEAST(
-                        slots.capacity - COUNT(booked.id),
-                        LEAST(150, capacity.daily_capacity) - COALESCE(daily.daily_booked, 0)
-                    )
-                ) AS remaining
-         FROM enrollment_appointment_slots AS slots
-         INNER JOIN enrollment_schedule_days AS days
-           ON days.appointment_date = slots.slot_date AND days.schedule_id = ?
-         INNER JOIN enrollment_daily_capacity AS capacity
-           ON capacity.appointment_date = days.appointment_date AND capacity.is_open = 1
+        'SELECT DISTINCT days.appointment_date as date,
+                capacity.daily_capacity, COUNT(appointments.id) AS booked,
+                GREATEST(0, LEAST(150, capacity.daily_capacity) - COUNT(appointments.id)) AS remaining
+         FROM enrollment_schedule_days AS days
          INNER JOIN enrollment_schedules AS schedules
            ON schedules.schedule_id = days.schedule_id
-         LEFT JOIN appointments AS booked
-           ON booked.scheduled_at = TIMESTAMP(slots.slot_date, slots.slot_time)
-           AND booked.appointment_type = \'Enrollment Appointment\'
-           AND booked.appointment_status_id IN (
+         INNER JOIN enrollment_daily_capacity AS capacity
+           ON capacity.appointment_date = days.appointment_date AND capacity.is_open = 1
+         LEFT JOIN appointments
+           ON DATE(appointments.scheduled_at) = days.appointment_date
+           AND appointments.appointment_type = \'Enrollment Appointment\'
+           AND appointments.appointment_status_id IN (
              SELECT id FROM appointment_status
              WHERE status_code IN (\'submitted\', \'pending\', \'approved\', \'confirmed\', \'rescheduled\')
            )' . $excludeSlot . '
-         LEFT JOIN (
-           SELECT DATE(a.scheduled_at) AS appointment_date, COUNT(*) AS daily_booked
-           FROM appointments AS a
-           INNER JOIN appointment_status AS statuses ON statuses.id = a.appointment_status_id
-           WHERE a.appointment_type = \'Enrollment Appointment\'
-             AND statuses.status_code IN (\'submitted\', \'pending\', \'approved\', \'confirmed\', \'rescheduled\')
-             ' . $excludeDaily . '
-           GROUP BY DATE(a.scheduled_at)
-         ) AS daily ON daily.appointment_date = slots.slot_date
          WHERE schedules.status = \'Active\' AND days.is_open = 1
-           AND slots.is_open = 1 AND slots.slot_date >= CURRENT_DATE
-         GROUP BY slots.id, slots.slot_date, slots.slot_time, slots.capacity,
-                  capacity.daily_capacity, daily.daily_booked
-         ORDER BY slots.slot_date, slots.slot_time'
+           AND days.appointment_date >= CURRENT_DATE
+           AND schedules.schedule_id = ?
+         GROUP BY days.appointment_date, capacity.daily_capacity
+         ORDER BY days.appointment_date'
     );
-    $parameters = [(int)$schedule['schedule_id']];
+    $parameters = [];
     if ($excludeAppointmentId !== null) {
         $parameters[] = $excludeAppointmentId;
-        $parameters[] = $excludeAppointmentId;
     }
+    $parameters[] = (int)$schedule['schedule_id'];
     $query->execute($parameters);
     $slots = array_map(static function (array $row): array {
         return [
-            'date' => $row['slot_date'],
-            'time' => substr($row['slot_time'], 0, 5),
+            'date' => $row['date'],
             'remaining' => (int)$row['remaining'],
-            'dailyBooked' => (int)$row['daily_booked'],
-            'dailyCapacity' => min(150, (int)$row['daily_capacity']),
-            'dailyRemaining' => max(0, min(150, (int)$row['daily_capacity']) - (int)$row['daily_booked']),
+            'booked' => (int)$row['booked'],
+            'capacity' => min(150, (int)$row['daily_capacity']),
         ];
     }, $query->fetchAll());
 

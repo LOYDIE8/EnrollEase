@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/../password-hash.php';
 student_session_start();
 student_require_method('POST');
 student_verify_origin();
@@ -28,7 +29,7 @@ try {
     }
 
     $update = $database->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
-    $update->execute([password_hash($newPassword, PASSWORD_DEFAULT), (int)$profile['user_id']]);
+    $update->execute([app_hash_password($newPassword), (int)$profile['user_id']]);
     student_json_response(['success' => true, 'message' => 'Password updated successfully.']);
 } catch (Throwable $error) {
     error_log('Student password update failed: ' . $error->getMessage());

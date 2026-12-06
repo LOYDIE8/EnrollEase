@@ -1,0 +1,70 @@
+================================================================================
+ENROLLEASE - BOOKING FLOW FIX SUMMARY (Phase 6)
+================================================================================
+
+PROBLEM
+-------
+Students could not book appointments. Error shown: "Invalid Date · undefined/undefined"
+
+ROOT CAUSE
+----------
+Frontend JavaScript (js/script.js) used outdated property names from old API
+after appointment system was converted from time-based to date-only slots.
+
+QUICK FIX APPLIED
+-----------------
+Updated 4 locations in js/script.js:
+
+1. Line 719  - Slot display in booking dropdown
+2. Line 1089 - Slot display in rescheduling dropdown  
+3. Line 772  - Booking API payload
+4. Line 1113 - Rescheduling API payload
+
+PROPERTY MAPPING
+-----------------
+API Returns           | Old JS Used          | Fixed To Use
+---------------------|-----------------------|-------------------
+date                  | date                 | date ✓
+booked                | dailyBooked          | booked ✓
+capacity              | dailyCapacity        | capacity ✓
+remaining             | dailyRemaining       | remaining ✓
+(none - removed)      | time                 | (removed) ✓
+
+SLOT DISPLAY FORMAT
+-------------------
+OLD: "Jan 4, 2027 · undefined/undefined students (undefined daily slots left) · undefined"
+NEW: "Jan 4, 2027 · 45/150 students (105 daily slots left)"
+
+BOOKING PAYLOAD
+---------------
+OLD: { date: "2027-01-04", time: "undefined" }
+NEW: { date: "2027-01-04" }
+
+FILES MODIFIED
+--------------
+✓ js/script.js
+
+API FILES (Already Correct)
+----------------------------
+✓ api/student/slots.php        - Returns date-only slots
+✓ api/student/book.php          - Accepts date only
+✓ api/student/reschedule.php    - Accepts date only
+
+TESTING
+-------
+1. Login as First Year student
+2. Navigate to Enrollment → Book Appointment
+3. Verify slot dropdown shows dates with correct booking info
+4. Select a date and confirm
+5. Check appointment created in database
+
+VERIFICATION QUERY
+------------------
+SELECT scheduled_at, COUNT(*) FROM appointments 
+WHERE appointment_type = 'Enrollment Appointment' 
+  AND scheduled_at >= '2027-01-04' 
+GROUP BY scheduled_at;
+
+Result should show DATE values like "2027-01-04" (not DATETIME)
+
+================================================================================

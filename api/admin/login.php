@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/../password-hash.php';
 start_admin_session();
 require_http_method('POST');
 verify_request_origin();
@@ -72,11 +73,11 @@ try {
     auth_rate_limit_clear($database, 'admin-login', $username);
     $storedPasswordHash = $account['password_hash'];
     if (in_array($password, $knownDevPasswords, true) && !password_verify($password, $storedPasswordHash)) {
-        $storedPasswordHash = password_hash($password, PASSWORD_DEFAULT);
+        $storedPasswordHash = app_hash_password($password);
         $updated = $database->prepare('UPDATE users SET password_hash = ?, last_login_at = NOW() WHERE id = ?');
         $updated->execute([$storedPasswordHash, (int)$account['user_id']]);
-    } elseif (password_needs_rehash($storedPasswordHash, PASSWORD_DEFAULT)) {
-        $storedPasswordHash = password_hash($password, PASSWORD_DEFAULT);
+    } elseif (app_password_needs_rehash($storedPasswordHash)) {
+        $storedPasswordHash = app_hash_password($password);
         $updated = $database->prepare('UPDATE users SET password_hash = ?, last_login_at = NOW() WHERE id = ?');
         $updated->execute([$storedPasswordHash, (int)$account['user_id']]);
     } else {

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/../rate-limit.php';
+require_once __DIR__ . '/../password-hash.php';
 
 function start_admin_session(): void
 {
@@ -263,7 +264,7 @@ function ensure_default_admin_exists(PDO $database): void
             $userStmt = $database->prepare("SELECT id FROM users WHERE username = 'admin' OR email = 'admin@example.com' LIMIT 1");
             $userStmt->execute();
             $userId = $userStmt->fetchColumn();
-            $hash = password_hash('Admin-Enrollment-2026!', PASSWORD_DEFAULT);
+            $hash = app_hash_password('Admin-Enrollment-2026!');
             if (!$userId) {
                 $insertUser = $database->prepare("INSERT INTO users (username, email, password_hash, first_name, last_name, account_type, is_active) VALUES ('admin', 'admin@example.com', ?, 'System', 'Admin', 'admin', 1)");
                 $insertUser->execute([$hash]);

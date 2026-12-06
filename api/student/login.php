@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/../password-hash.php';
 student_session_start();
 student_require_method('POST');
 student_verify_origin();
@@ -96,8 +97,8 @@ try {
 
     auth_rate_limit_clear($database, 'student-login', $loginId);
     $passwordHash = $account['password_hash'];
-    if (password_needs_rehash($passwordHash, PASSWORD_DEFAULT)) {
-        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    if (app_password_needs_rehash($passwordHash)) {
+        $passwordHash = app_hash_password($password);
     }
     $update = $database->prepare('UPDATE users SET password_hash = ?, last_login_at = NOW() WHERE id = ?');
     $update->execute([$passwordHash, (int)$account['id']]);

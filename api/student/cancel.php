@@ -43,8 +43,7 @@ try {
     }
 
     $appointmentId = (int)$appointment['id'];
-    $originalScheduledAt = (string)$appointment['scheduled_at'];
-    $originalDate = substr($originalScheduledAt, 0, 10);
+    $originalDate = (string)$appointment['scheduled_at'];
     enrollment_lock_schedule_days($database, (string)$profile['year_level'], [$originalDate]);
 
     $appointmentLock = $database->prepare(
@@ -58,7 +57,7 @@ try {
     $lockedAppointment = $appointmentLock->fetch();
     if (
         !$lockedAppointment ||
-        $lockedAppointment['scheduled_at'] !== $originalScheduledAt ||
+        $lockedAppointment['scheduled_at'] !== $originalDate ||
         !in_array($lockedAppointment['status_code'], $activeStatuses, true)
     ) {
         $database->rollBack();
@@ -110,7 +109,7 @@ try {
 
     $cancelledAppointment = [
         'reference_number' => $referenceNumber,
-        'scheduled_at' => $originalScheduledAt,
+        'scheduled_at' => $originalDate,
     ];
     $emailSent = false;
     if (student_mail_is_configured()) {
@@ -147,8 +146,7 @@ try {
         'success' => true,
         'appointment' => [
             'referenceNumber' => $referenceNumber,
-            'date' => substr($originalScheduledAt, 0, 10),
-            'time' => date('g:i A', strtotime($originalScheduledAt)),
+            'date' => $originalDate,
             'status' => 'Cancelled',
             'emailSent' => $emailSent,
         ],

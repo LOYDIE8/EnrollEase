@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/../password-hash.php';
 require_once dirname(__DIR__) . '/enrollment-booking.php';
 start_admin_session();
 
@@ -325,7 +326,7 @@ try {
         );
         $userInsert->execute([
             $student['email'],
-            password_hash($password, PASSWORD_DEFAULT),
+            app_hash_password($password),
             $student['first_name'],
             $student['last_name'],
             $student['phone'],

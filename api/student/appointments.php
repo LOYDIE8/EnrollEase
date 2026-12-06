@@ -19,8 +19,7 @@ try {
     $appointments = array_map(static function (array $row): array {
         return [
             'referenceNumber' => $row['reference_number'],
-            'date' => substr($row['scheduled_at'], 0, 10),
-            'time' => date('g:i A', strtotime($row['scheduled_at'])),
+            'date' => substr((string)$row['scheduled_at'], 0, 10),
             'status' => $row['status_name'],
         ];
     }, $query->fetchAll());

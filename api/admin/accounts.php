@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/../password-hash.php';
 start_admin_session();
 
 $method = $_SERVER['REQUEST_METHOD'] ?? '';
@@ -150,7 +151,7 @@ try {
         $userInsert->execute([
             $username,
             $email,
-            password_hash($password, PASSWORD_DEFAULT),
+            app_hash_password($password),
             $firstName,
             $lastName,
         ]);
@@ -271,7 +272,7 @@ try {
             admin_json_response(['success' => false, 'message' => 'Administrator account not found.'], 404);
         }
 
-        $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+        $newHash = app_hash_password($newPassword);
         $updateUser = $database->prepare('UPDATE users SET password_hash = ? WHERE id = ?');
         $updateUser->execute([$newHash, (int)$target['user_id']]);
 

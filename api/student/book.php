@@ -10,14 +10,9 @@ student_verify_csrf();
 
 $request = student_read_json();
 $date = is_string($request['date'] ?? null) ? $request['date'] : '';
-$time = is_string($request['time'] ?? null) ? $request['time'] : '';
 $validDate = DateTime::createFromFormat('!Y-m-d', $date);
-$validTime = DateTime::createFromFormat('!H:i', $time);
-if (
-    !$validDate || $validDate->format('Y-m-d') !== $date ||
-    !$validTime || $validTime->format('H:i') !== $time
-) {
-    student_json_response(['success' => false, 'message' => 'Select a valid enrollment appointment date and time.'], 400);
+if (!$validDate || $validDate->format('Y-m-d') !== $date) {
+    student_json_response(['success' => false, 'message' => 'Select a valid enrollment appointment date.'], 400);
 }
 
 try {
@@ -92,13 +87,18 @@ try {
     $currentDateQuery = $database->prepare('SELECT CURRENT_DATE');
     $currentDateQuery->execute();
     $currentDate = (string)$currentDateQuery->fetchColumn();
-    if ($currentDate < $schedule['start_date']) {
+    
+    // Calculate booking open date: 60 days before enrollment starts
+    $scheduleStartDate = new DateTime($schedule['start_date']);
+    $bookingOpenDate = $scheduleStartDate->sub(new DateInterval('P60D'))->format('Y-m-d');
+    
+    if ($currentDate < $bookingOpenDate) {
         $database->rollBack();
         student_json_response([
             'success' => false,
             'message' => !empty($schedule['is_late'])
-                ? 'You missed your assigned enrollment week. You can only book during Late Enrollment, which opens on ' . $schedule['start_date'] . ' (Week 5).'
-                : 'Booking has not opened yet for your year level (opens on ' . $schedule['start_date'] . ').',
+                ? 'You missed your assigned enrollment week. You can only book during Late Enrollment, which opens on ' . $bookingOpenDate . ' (Week 5).'
+                : 'Booking opens 60 days before your enrollment week (opens on ' . $bookingOpenDate . ').',
         ], 422);
     }
     if ($currentDate > $schedule['end_date']) {
@@ -134,31 +134,24 @@ try {
     }
 
     $slotQuery = $database->prepare(
-        'SELECT slots.id, slots.capacity
-         FROM enrollment_appointment_slots AS slots
-         WHERE slots.slot_date = ? AND slots.slot_time = ? AND slots.is_open = 1
-           AND slots.slot_date >= CURRENT_DATE
-         LIMIT 1 FOR UPDATE'
+        'SELECT COUNT(*) as booked
+         FROM appointments
+         WHERE scheduled_at = ? AND appointment_type = \'Enrollment Appointment\'
+           AND appointment_status_id IN (
+             SELECT id FROM appointment_status
+             WHERE status_code IN (\'submitted\', \'pending\', \'approved\', \'confirmed\', \'rescheduled\')
+           )'
     );
-    $slotQuery->execute([$date, $time . ':00']);
-    $slot = $slotQuery->fetch();
-    if (!$slot) {
-        $database->rollBack();
-        student_json_response(['success' => false, 'message' => 'That enrollment appointment time is no longer available. Please choose another.'], 409);
-    }
-
-    $dailyBooked = enrollment_daily_active_count($database, $date);
-    $dailyCapacity = min(150, (int)$scheduleDay['daily_capacity']);
-    if ($dailyBooked >= $dailyCapacity) {
+    $slotQuery->execute([$date]);
+    $bookedCount = (int)$slotQuery->fetchColumn();
+    
+    $dailyCapacity = 150;
+    if ($bookedCount >= $dailyCapacity) {
         $database->rollBack();
         student_json_response([
             'success' => false,
-            'message' => 'Sorry, the appointment capacity for this date has been reached.',
+            'message' => 'Sorry, the appointment capacity for this date has been reached. Please choose another date.',
         ], 409);
-    }
-    if (enrollment_slot_active_count($database, $date, $time . ':00') >= (int)$slot['capacity']) {
-        $database->rollBack();
-        student_json_response(['success' => false, 'message' => 'That enrollment appointment time is full. Please choose another time.'], 409);
     }
 
     $registrarQuery = $database->prepare('SELECT id FROM departments WHERE department_code = ? LIMIT 1');
@@ -181,11 +174,11 @@ try {
         'INSERT INTO appointments
          (public_id, reference_number, student_id, department_id, appointment_status_id,
           appointment_type, scheduled_at, created_by)
-         VALUES (?, NULL, ?, ?, ?, \'Enrollment Appointment\', TIMESTAMP(?, ?), ?)'
+         VALUES (?, NULL, ?, ?, ?, \'Enrollment Appointment\', ?, ?)'
     );
     $insert->execute([
         $uuid, (int)$profile['student_id'], (int)$departmentId,
-        (int)$pendingStatusId, $date, $time . ':00', (int)$profile['user_id'],
+        (int)$pendingStatusId, $date, (int)$profile['user_id'],
     ]);
     $appointmentId = (int)$database->lastInsertId();
     $reference = 'ENR-' . date('Y', strtotime($date)) . '-' . str_pad((string)$appointmentId, 4, '0', STR_PAD_LEFT);
@@ -201,7 +194,7 @@ try {
 
     $appointment = [
         'reference_number' => $reference,
-        'scheduled_at' => $date . ' ' . $time . ':00',
+        'scheduled_at' => $date,
         'status' => 'Pending',
         'week_start' => $schedule['start_date'],
         'week_end' => $schedule['end_date'],
@@ -241,7 +234,6 @@ try {
         'appointment' => [
             'referenceNumber' => $reference,
             'date' => $date,
-            'time' => date('g:i A', strtotime($time)),
             'status' => 'Pending',
             'emailSent' => $emailSent,
         ],

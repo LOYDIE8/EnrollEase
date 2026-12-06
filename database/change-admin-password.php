@@ -7,6 +7,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../api/admin/database.php';
+require_once __DIR__ . '/../api/password-hash.php';
 
 if ($argc !== 2 || !preg_match('/\A[A-Za-z0-9._-]{3,64}\z/', $argv[1])) {
     fwrite(STDERR, "Usage: php database/change-admin-password.php admin-username\n");
@@ -36,7 +37,7 @@ try {
            AND a.department_id IS NULL
            AND r.role_key = \'SHARED_ADMIN\''
     );
-    $update->execute([password_hash($password, PASSWORD_DEFAULT), $username]);
+    $update->execute([app_hash_password($password), $username]);
     if ($update->rowCount() !== 1) {
         throw new RuntimeException('No active shared administrator account matched that username.');
     }
